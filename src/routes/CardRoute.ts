@@ -25,6 +25,9 @@ router.delete('/:id', ...adminOnly, (request: Request, response: Response, next:
     CardController.deleteCard(request, response, next)
 );
 
+router.post('/create', ...adminOnly, (request: Request, response: Response, next: NextFunction) =>
+    CardController.createCard(request, response, next)
+);
 router.post('/', ...adminOnly, (request: Request, response: Response, next: NextFunction) =>
     CardController.addCards(request, response, next)
 );

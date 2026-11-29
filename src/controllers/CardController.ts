@@ -130,6 +130,67 @@ class CardController {
         }
     }
 
+    async createCard(request: Request, response: Response, next: NextFunction): Promise<void> {
+        try {
+            const body = request.body as Record<string, unknown>;
+            const nameEn = String(body.name ?? body.name_en ?? '').trim();
+            const nameFr = String(body.name_fr ?? '').trim();
+            const descriptionEn =
+                body.description !== undefined
+                    ? (body.description as string | null)
+                    : body.description_en !== undefined
+                      ? (body.description_en as string | null)
+                      : null;
+            const descriptionFr =
+                body.description_fr !== undefined
+                    ? (body.description_fr as string | null)
+                    : null;
+
+            const translations: Array<{
+                locale: string;
+                name: string;
+                description?: string | null;
+            }> = [];
+            if (nameEn) {
+                translations.push({
+                    locale: 'en',
+                    name: nameEn,
+                    description: descriptionEn,
+                });
+            }
+            if (nameFr) {
+                translations.push({
+                    locale: 'fr',
+                    name: nameFr,
+                    description: descriptionFr,
+                });
+            }
+
+            const card = await CardService.createCardByAdmin({
+                id: String(body.id ?? ''),
+                name: nameEn || nameFr,
+                description: descriptionEn,
+                img_url: (body.img_url as string | undefined) ?? null,
+                artwork_url: (body.artwork_url as string | undefined) ?? null,
+                level: body.level !== undefined && body.level !== '' ? Number(body.level) : undefined,
+                atk: body.atk !== undefined && body.atk !== '' ? Number(body.atk) : undefined,
+                def: body.def !== undefined && body.def !== '' ? Number(body.def) : undefined,
+                attribute: (body.attribute as string | undefined) ?? null,
+                type: (body.type as string | undefined) ?? null,
+                card_type: (body.card_type as string | undefined) ?? null,
+                translations,
+            });
+
+            response.status(201).json({
+                success: true,
+                message: 'Carte créée',
+                data: card,
+            });
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async addCards(request: Request, response: Response, next: NextFunction): Promise<void> {
         try {
             const cards = request.body;

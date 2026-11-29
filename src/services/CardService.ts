@@ -46,15 +46,15 @@ interface CardTranslationInput {
 interface CardData {
     id: string;
     name: string;
-    description?: string;
-    img_url?: string;
-    artwork_url?: string;
-    level?: number;
-    atk?: number;
-    def?: number;
-    attribute?: string;
-    type?: string;
-    card_type?: string;
+    description?: string | null;
+    img_url?: string | null;
+    artwork_url?: string | null;
+    level?: number | null;
+    atk?: number | null;
+    def?: number | null;
+    attribute?: string | null;
+    type?: string | null;
+    card_type?: string | null;
     translations?: CardTranslationInput[];
 }
 
@@ -431,6 +431,65 @@ class CardService {
             throw new CustomError('Carte introuvable', 404);
         }
         await card.destroy();
+    }
+
+    /**
+     * Création manuelle admin (manual_update=true pour ne pas être écrasée par le sync YGO).
+     */
+    static async createCardByAdmin(cardData: CardData): Promise<Card & Record<string, unknown>> {
+        const cardId = String(cardData.id ?? '').trim();
+        const name = String(cardData.name ?? '').trim();
+        if (!cardId) {
+            throw new CustomError('ID de carte requis', 400);
+        }
+        if (!/^[A-Za-z0-9_-]{1,16}$/.test(cardId)) {
+            throw new CustomError(
+                'ID invalide (1–16 caractères alphanumériques, _ ou -)',
+                400
+            );
+        }
+        if (!name) {
+            throw new CustomError('Nom de carte requis', 400);
+        }
+        if (!String(cardData.card_type ?? '').trim()) {
+            throw new CustomError('Type de carte requis', 400);
+        }
+
+        const existing = await Card.findByPk(cardId);
+        if (existing) {
+            throw new CustomError(`Une carte avec l'ID ${cardId} existe déjà`, 409);
+        }
+
+        const payload = {
+            id: cardId,
+            name,
+            description: cardData.description ?? null,
+            img_url: cardData.img_url ?? null,
+            artwork_url: CardService.resolveArtworkUrl(cardId, cardData.artwork_url),
+            level: cardData.level ?? null,
+            atk: cardData.atk ?? null,
+            def: cardData.def ?? null,
+            attribute: cardData.attribute
+                ? String(cardData.attribute).toLowerCase()
+                : null,
+            type: cardData.type ?? null,
+            card_type: cardData.card_type ?? null,
+            manual_update: true,
+        };
+
+        await Card.create(payload);
+        await CardService.upsertCardTranslations(cardId, {
+            name,
+            description: cardData.description ?? null,
+            translations: cardData.translations,
+        });
+        await CardService.ensureDefaultBanlistEntryForNewCard(cardId);
+
+        const created = await CardService.getCardById(cardId, 'en');
+        if (!created) {
+            throw new CustomError('Carte créée mais introuvable', 500);
+        }
+        return created;
     }
 
     static async getAllCards(): Promise<Card[]> {
