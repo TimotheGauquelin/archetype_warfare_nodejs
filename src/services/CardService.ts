@@ -17,6 +17,8 @@ interface SearchFilters {
     locale?: string;
     /** true = cartes sans ligne `card_translation` locale `fr` (texte EN à traduire). */
     missing_fr?: boolean;
+    /** true = cartes sans lien archétype (pas de BAC avec archetype_id non null). */
+    without_archetype?: boolean;
     /** true = filtre uniquement sur le nom (pas la description). */
     name_only?: boolean;
 }
@@ -512,6 +514,16 @@ class CardService {
         )`) as unknown as WhereOptions;
     }
 
+    static buildWithoutArchetypeWhere(): WhereOptions {
+        return sequelize.literal(`NOT EXISTS (
+            SELECT 1
+            FROM banlist_archetype_card bac
+            WHERE bac.card_id = "Card"."id"
+              AND bac.archetype_id IS NOT NULL
+              AND bac.archetype_id <> 0
+        )`) as unknown as WhereOptions;
+    }
+
     static async searchCards(filters: SearchFilters): Promise<PaginatedResult<Card>> {
         const {
             name,
@@ -526,6 +538,7 @@ class CardService {
             size = 10,
             locale,
             missing_fr,
+            without_archetype,
             name_only,
         } = filters;
 
@@ -589,6 +602,16 @@ class CardService {
                 : existingAnd
                   ? [existingAnd, missingFrClause]
                   : [missingFrClause];
+        }
+
+        if (without_archetype) {
+            const withoutArchetypeClause = CardService.buildWithoutArchetypeWhere();
+            const existingAnd = (where as any)[Op.and];
+            (where as any)[Op.and] = Array.isArray(existingAnd)
+                ? [...existingAnd, withoutArchetypeClause]
+                : existingAnd
+                  ? [existingAnd, withoutArchetypeClause]
+                  : [withoutArchetypeClause];
         }
 
         const currentPage = parseInt(String(page));

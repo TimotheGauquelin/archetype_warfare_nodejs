@@ -77,6 +77,9 @@ class CardController {
     async searchCards(request: Request, response: Response, next: NextFunction): Promise<void> {
         try {
             const missingFrRaw = String(request.query.missing_fr ?? '').toLowerCase();
+            const withoutArchetypeRaw = String(
+                request.query.without_archetype ?? ''
+            ).toLowerCase();
             const nameOnlyRaw = String(request.query.name_only ?? '').toLowerCase();
             const filters = {
                 name: request.query.name as string | undefined,
@@ -91,6 +94,8 @@ class CardController {
                 size: request.query.size ? parseInt(request.query.size as string) : 10,
                 locale: request.query.locale as string | undefined,
                 missing_fr: missingFrRaw === '1' || missingFrRaw === 'true',
+                without_archetype:
+                    withoutArchetypeRaw === '1' || withoutArchetypeRaw === 'true',
                 name_only: nameOnlyRaw === '1' || nameOnlyRaw === 'true',
             };
 
