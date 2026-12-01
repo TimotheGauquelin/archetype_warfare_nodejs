@@ -10,6 +10,11 @@ import envVars from '../config/envValidation';
 import { getUuidParam } from '../utils/request';
 import { createDiscordOAuthState, verifyDiscordOAuthState } from '../utils/oauthState';
 import { clearAuthCookie, getJwtExpiryUnix, setAuthCookie } from '../utils/authCookie';
+import {
+    consumeAuthExchangeCode,
+    createAuthExchangeCode,
+} from '../utils/authExchangeCode';
+import jwt from 'jsonwebtoken';
 
 class AuthenticateController {
     async discordRedirect(request: Request, response: Response, next: NextFunction): Promise<void> {
@@ -63,8 +68,11 @@ class AuthenticateController {
 
             if (result.status === 'authenticated') {
                 setAuthCookie(response, result.token);
-                // Cookie httpOnly : pas de JWT dans l'URL
-                response.redirect(`${frontCallback}?auth=1`);
+                // Code one-time : le cookie cross-site est souvent bloqué (2 domaines Render).
+                const exchange = createAuthExchangeCode(result.token);
+                response.redirect(
+                    `${frontCallback}?exchange=${encodeURIComponent(exchange)}`
+                );
                 return;
             }
 
@@ -132,6 +140,7 @@ class AuthenticateController {
             response.status(200).json({
                 success: true,
                 message: 'Connexion réussie !',
+                token,
                 expiresAt: getJwtExpiryUnix(token),
                 user: {
                     id: user.id,
@@ -139,6 +148,61 @@ class AuthenticateController {
                     username: user.username,
                     roles: userWithRoles.roles ? userWithRoles.roles.map((role: Role) => role.label) : []
                 }
+            });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    /**
+     * Échange le ticket Discord one-time contre user + JWT (Bearer).
+     * Nécessaire quand le cookie cross-origin est bloqué par le navigateur.
+     */
+    async discordExchange(request: Request, response: Response, next: NextFunction): Promise<void> {
+        try {
+            const code =
+                typeof request.body?.code === 'string' ? request.body.code.trim() : '';
+            if (!code) {
+                throw new CustomError('Code d\'échange manquant', 400);
+            }
+
+            let accessToken: string;
+            try {
+                accessToken = consumeAuthExchangeCode(code);
+            } catch {
+                throw new CustomError('Code d\'échange invalide ou expiré', 400);
+            }
+
+            const decoded = jwt.verify(accessToken, envVars.JWT_SECRET) as {
+                id: string;
+            };
+            const user = await User.findByPk(decoded.id, {
+                include: [{ model: Role, as: 'roles' }],
+            });
+            if (!user) {
+                throw new CustomError('Utilisateur introuvable', 401);
+            }
+            if (user.is_banned) {
+                throw new CustomError('Votre compte est banni', 403);
+            }
+            if (!user.is_active) {
+                throw new CustomError('Votre compte n\'est pas actif', 403);
+            }
+
+            setAuthCookie(response, accessToken);
+            const userWithRoles = user as User & { roles?: Role[] };
+            response.status(200).json({
+                success: true,
+                token: accessToken,
+                expiresAt: getJwtExpiryUnix(accessToken),
+                user: {
+                    id: user.id,
+                    email: user.email || '',
+                    username: user.username,
+                    roles: userWithRoles.roles
+                        ? userWithRoles.roles.map((role) => role.label)
+                        : [],
+                },
             });
         } catch (error) {
             next(error);

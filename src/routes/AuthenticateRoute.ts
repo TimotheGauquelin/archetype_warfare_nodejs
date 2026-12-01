@@ -15,6 +15,12 @@ router.get('/discord', (request: Request, result: Response, next: NextFunction) 
 router.get('/discord/callback', (request: Request, result: Response, next: NextFunction) =>
     AuthenticateController.discordCallback(request, result, next)
 );
+router.post(
+    '/discord/exchange',
+    loginLimiter,
+    (request: Request, result: Response, next: NextFunction) =>
+        AuthenticateController.discordExchange(request, result, next)
+);
 
 router.post('/login',
     loginLimiter,
