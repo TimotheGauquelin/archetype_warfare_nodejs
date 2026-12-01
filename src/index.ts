@@ -25,6 +25,7 @@ import websiteActionsRoutes from './routes/WebsiteActionsRoute';
 import archetypeRankingRoutes from './routes/ArchetypeRankingRoute';
 import quizRoutes from './routes/QuizRoute';
 import medalRoutes from './routes/MedalRoute';
+import secretCodeRoutes from './routes/SecretCodeRoute';
 import envVars from './config/envValidation';
 import logger from './utils/logger';
 
@@ -100,6 +101,7 @@ apiRouter.use('/website-actions', websiteActionsRoutes);
 apiRouter.use('/archetype-rankings', archetypeRankingRoutes);
 apiRouter.use('/quizzes', quizRoutes);
 apiRouter.use('/medals', medalRoutes);
+apiRouter.use('/secret-codes', secretCodeRoutes);
 
 // ErrorHandler doit être après toutes les routes
 app.use(ErrorHandler);

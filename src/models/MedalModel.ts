@@ -6,7 +6,9 @@ export type MedalCategory =
     | 'tournament'
     | 'archetype'
     | 'quiz'
-    | 'loyalty';
+    | 'loyalty'
+    | 'season'
+    | 'secret';
 
 interface MedalAttributes {
     id: number;
@@ -16,6 +18,7 @@ interface MedalAttributes {
     description: string;
     icon_url: string | null;
     is_contextual: boolean;
+    is_hidden: boolean;
     threshold: number | null;
     sort_order: number;
     created_at?: Date;
@@ -28,6 +31,7 @@ interface MedalCreationAttributes
         | 'id'
         | 'icon_url'
         | 'is_contextual'
+        | 'is_hidden'
         | 'threshold'
         | 'sort_order'
         | 'created_at'
@@ -45,6 +49,7 @@ class Medal
     declare description: string;
     declare icon_url: string | null;
     declare is_contextual: boolean;
+    declare is_hidden: boolean;
     declare threshold: number | null;
     declare sort_order: number;
     declare created_at?: Date;
@@ -80,6 +85,11 @@ Medal.init(
             allowNull: true,
         },
         is_contextual: {
+            type: DataTypes.BOOLEAN,
+            allowNull: false,
+            defaultValue: false,
+        },
+        is_hidden: {
             type: DataTypes.BOOLEAN,
             allowNull: false,
             defaultValue: false,

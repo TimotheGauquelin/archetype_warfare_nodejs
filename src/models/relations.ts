@@ -39,6 +39,8 @@ import SeasonPointAward from './SeasonPointAwardModel';
 import SeasonTournamentRankSnapshot from './SeasonTournamentRankSnapshotModel';
 import Medal from './MedalModel';
 import UserMedal from './UserMedalModel';
+import SecretCode from './SecretCodeModel';
+import SecretCodeAttempt from './SecretCodeAttemptModel';
 
 // Relations User
 User.hasMany(Deck, { foreignKey: 'user_id' });
@@ -49,6 +51,26 @@ User.hasMany(UserMedal, { foreignKey: 'user_id', as: 'medals' });
 UserMedal.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 Medal.hasMany(UserMedal, { foreignKey: 'medal_id', as: 'user_medals' });
 UserMedal.belongsTo(Medal, { foreignKey: 'medal_id', as: 'medal' });
+
+User.hasMany(SecretCodeAttempt, {
+    foreignKey: 'user_id',
+    as: 'secret_code_attempts',
+});
+SecretCodeAttempt.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+SecretCode.hasMany(SecretCodeAttempt, {
+    foreignKey: 'secret_code_id',
+    as: 'attempts',
+});
+SecretCodeAttempt.belongsTo(SecretCode, {
+    foreignKey: 'secret_code_id',
+    as: 'secret_code',
+});
+SecretCode.belongsTo(Medal, {
+    foreignKey: 'medal_code',
+    targetKey: 'code',
+    as: 'medal',
+    constraints: false,
+});
 
 // Relations Tournoi
 Tournament.belongsTo(QuizSeason, { foreignKey: 'season_id', as: 'season' });
@@ -379,4 +401,6 @@ export {
     SeasonTournamentRankSnapshot,
     Medal,
     UserMedal,
+    SecretCode,
+    SecretCodeAttempt,
 };

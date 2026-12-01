@@ -188,6 +188,32 @@ class MedalService {
         );
     }
 
+    /** Attribution générique (ex. codes secrets). */
+    static async awardByCode(
+        userId: string,
+        code: string,
+        options?: { contextId?: string; contextLabel?: string | null }
+    ): Promise<AwardedMedal | null> {
+        return this.awardIfMissing(userId, code, options);
+    }
+
+    static async userHasMedalCode(
+        userId: string,
+        code: string,
+        contextId = ''
+    ): Promise<boolean> {
+        const medal = await this.getMedalByCode(code);
+        if (!medal) return false;
+        const existing = await UserMedal.findOne({
+            where: {
+                user_id: userId,
+                medal_id: medal.id,
+                context_id: contextId,
+            },
+        });
+        return Boolean(existing);
+    }
+
     private static async awardIfMissing(
         userId: string,
         code: string,
@@ -614,7 +640,10 @@ class MedalService {
     }
 
     static async listCatalog() {
-        return Medal.findAll({ order: [['sort_order', 'ASC'], ['id', 'ASC']] });
+        return Medal.findAll({
+            where: { is_hidden: false },
+            order: [['sort_order', 'ASC'], ['id', 'ASC']],
+        });
     }
 
     static async listForUser(userId: string) {
@@ -643,6 +672,7 @@ class MedalService {
                 description: medal.description,
                 iconUrl: medal.icon_url,
                 isContextual: medal.is_contextual,
+                isHidden: Boolean(medal.is_hidden),
                 threshold: medal.threshold,
                 contextId: row.context_id || null,
                 contextLabel: row.context_label,
@@ -655,6 +685,7 @@ class MedalService {
         );
 
         const locked = catalog
+            .filter((m) => !m.is_hidden)
             .filter((m) => !m.is_contextual)
             .filter((m) => !earnedKeys.has(`${m.code}::`))
             .map((m) => ({
@@ -665,6 +696,7 @@ class MedalService {
                 description: m.description,
                 iconUrl: m.icon_url,
                 isContextual: m.is_contextual,
+                isHidden: false,
                 threshold: m.threshold,
                 contextId: null,
                 contextLabel: null,
@@ -673,6 +705,7 @@ class MedalService {
 
         // Contextual locked : on expose le template MASTER_ARCHETYPE / wins sans contexte
         const contextualTemplates = catalog
+            .filter((m) => !m.is_hidden)
             .filter((m) => m.is_contextual)
             .filter((m) => !earnedRows.some((e) => e.code === m.code))
             .map((m) => ({
@@ -683,6 +716,7 @@ class MedalService {
                 description: m.description,
                 iconUrl: m.icon_url,
                 isContextual: true,
+                isHidden: false,
                 threshold: m.threshold,
                 contextId: null,
                 contextLabel: null,
